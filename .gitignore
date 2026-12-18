@@ -1,0 +1,6 @@
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/panel.py
+!/test_panel.py
