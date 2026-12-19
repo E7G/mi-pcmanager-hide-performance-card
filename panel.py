@@ -2,9 +2,14 @@
 import argparse
 import os
 import tempfile
+import hashlib
 from pathlib import Path
 
 NAME = "XiaomiPCManager.dll"
+VERSION_DIR = "6.0.2.47"
+VISIBLE_SHA256 = "41847FA615AA241B1912A2B5C78DB653167E7F5F825C776ABAA30259C2C241A0"
+HIDDEN_SHA256 = "525E2372C07EB71DEB5D6A2BCB629587325EF0C9689E0B1013AAF3B6F291C91A"
+SUPPORTED_SHA256 = {VISIBLE_SHA256, HIDDEN_SHA256}
 # A WPF BAML visibility binding. Keep the record length and surrounding offsets.
 VISIBLE = (bytes.fromhex("07 79 ff 03 ec ff 00 2a 10 0b 09") + b"IsEditing"
            + bytes.fromhex("2b 23 0f 00 5b 02 0a 00 04 08"))
@@ -33,10 +38,27 @@ def backup(path):
     return path.with_name(path.name + ".performance-card.bak")
 
 
+def is_supported_identity(data, version_dir, sha256):
+    return (version_dir == VERSION_DIR and sha256.upper() in SUPPORTED_SHA256 and
+            hashlib.sha256(data).hexdigest().upper() == sha256.upper())
+
+
+def is_installed_path(path):
+    root = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "MI" / "XiaomiPCManager"
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
 def run(path, action):
     if path.name.lower() != NAME.lower() or path.is_symlink():
         raise ValueError("Expected a regular XiaomiPCManager.dll file.")
     data = path.read_bytes()
+    if is_installed_path(path) and not is_supported_identity(
+            data, path.parent.name, hashlib.sha256(data).hexdigest()):
+        raise ValueError("Unsupported Xiaomi PC Manager version or checksum.")
     state, pos = locate(data)
     if action == "check" or (action == "hide" and state == "hidden") or (
             action == "restore" and state == "visible"):

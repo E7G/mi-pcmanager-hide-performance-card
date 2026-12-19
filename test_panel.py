@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,3 +46,11 @@ class PanelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             panel.run(self.path, "restore")
         self.assertEqual(self.path.read_bytes(), changed)
+
+    def test_supported_release_identity(self):
+        data = b"supported fixture"
+        digest = hashlib.sha256(data).hexdigest().upper()
+        panel.SUPPORTED_SHA256.add(digest)
+        self.assertTrue(panel.is_supported_identity(data, panel.VERSION_DIR, digest))
+        self.assertFalse(panel.is_supported_identity(data, "6.0.0.39", digest))
+        self.assertFalse(panel.is_supported_identity(data, panel.VERSION_DIR, "0" * 64))
